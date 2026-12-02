@@ -26,15 +26,6 @@ python -m hgnn_v2.cli evaluate --config bati.yaml     --run-dir runs/bati/hgnn/<
 Le modèle du run est réutilisé ; seules les sections `inference` et `evaluation` du YAML donné s'appliquent.
 Les résultats vont dans `results_<tag>/`, sans écraser `results/`.
 
-## Test complet sur SLURM
-
-```
-bash hgnn_v2/slurm/submit_all.sh          # prep -> 31 expériences (2 GPU en parallèle) -> agrégation
-sbatch hgnn_v2/slurm/run_everything.sbatch   # variante un seul job, 2 GPU
-python hgnn_v2/experiments.py list --config hgnn_v2/configs/bati.yaml
-```
-Chaque expérience entraîne un modèle puis évalue ses variantes d'inférence (`results_<tag>/`). Relance sans risque :
-les expériences terminées sont ignorées. Résultats : `runs/runs_aggregate.csv` et `runs/runs_index.csv`.
 
 ## Mise à jour : loss sur h0 et 3 seeds
 - `train.loss.h0_weight` (0 par défaut) : ajoute `h0_weight · InfoNCE(h0)` à la loss du HGNN, h0 = vecteur de départ des audios.
@@ -49,11 +40,7 @@ les expériences terminées sont ignorées. Résultats : `runs/runs_aggregate.cs
 - `extend_variants: {nom: [ {name, csv, columns}, ... ]}` : une variante d'inférence `refine_<nom>` par entrée, qui ajoute ces CSV
   (plusieurs datasets possibles) au graphe de référence, sans réentraîner. Un avertissement signale tout texte commun avec valid/test.
 
-## Vérification des chemins, plusieurs datasets, noms de jobs
-- `python hgnn_v2/experiments.py check --config c.yaml` : CSV présents, nombre de lignes, échantillon d'audios. Un chemin peut être une liste de candidats (le premier qui existe est pris).
-- `bash hgnn_v2/slurm/submit_many.sh c1.yaml c2.yaml ...` : soumet plusieurs datasets (`PAR=1` : 1 GPU par dataset ; `CHAIN=1` : l'un après l'autre).
-- Les jobs s'appellent `<nom de la config>_pre|exp|agg` ; `export SQUEUE_FORMAT="%.10i %.9P %.28j %.8u %.2t %.10M %.5D %R"` pour voir les noms en entier.
-- configs/multimed_{french,german,vietnamese,chinese}.yaml : MultiMed-ST, un dataset par langue.
+
 
 ## Extension contre réentraînement (croissance des données)
 
