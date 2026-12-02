@@ -1,0 +1,24 @@
+# Oromo (Common Voice) : colonnes audio_path, speaker_id, split, transcription, duration, file_stem.
+# Pas de colonne langue ni parallel_id : monolingue, groupe de phrase = même transcription (tous locuteurs confondus).
+run:
+  name: oromo_labse_xlsr
+  method: hgnn
+  seed: [0]
+  output_root: runs
+  device: {extract: auto, train: auto, infer: auto}
+
+datasets:
+  - name: oromo
+    train: data/processed/om/metadata_train.csv
+    valid: data/processed/om/metadata_valid.csv
+    test:  data/processed/om/metadata_test.csv
+    sep: ","
+    columns: {audio: audio_path, text: transcription, duration: duration}
+    audio_root: null          # les audio_path du CSV sont déjà absolus
+
+encoders:
+  audio: {name: xlsr, checkpoint: facebook/wav2vec2-xls-r-300m, layer: -1}
+  text:  {name: labse, checkpoint: sentence-transformers/LaBSE}
+  extract_batch_size: 8
+
+inference: {mode: refine, eval_splits: [train, valid, test, valid+test]}

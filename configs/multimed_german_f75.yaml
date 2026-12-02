@@ -1,0 +1,74 @@
+# multimed_german_f75 : entraînement sur 75 % des phrases ; extension `refine_rest75` = les 25 % restants ajoutés au graphe à l'inférence (sans réentraîner).
+run:
+  name: multimed_german_f75_w2v_bge
+  method: hgnn
+  seed:
+  - 0
+  output_root: runs
+  device:
+    extract: auto
+    train: auto
+    infer: auto
+datasets:
+- name: multimed_german_f75
+  train: data/processed/multimed/german/metadata_train.csv
+  valid:
+  - data/processed/multimed/german/metadata_eval.csv
+  test:
+  - data/processed/multimed/german/metadata_test.csv
+  sep: ','
+  columns: &id001
+    audio: audio_path
+    text: transcription
+    lang: language
+    duration: duration
+  audio_root: null
+  train_fraction: 0.75
+  train_seed: 0
+encoders:
+  audio:
+    name: xlsr
+    checkpoint: facebook/wav2vec2-xls-r-300m
+    layer: -1
+  text:
+    name: labse
+    checkpoint: sentence-transformers/LaBSE
+  extract_batch_size: 8
+inference:
+  mode: refine
+  eval_splits:
+  - train
+  - valid
+  - test
+  - valid+test
+  whisper:
+    language: german
+    enabled: true
+variants:
+- hgnn_w2v_bge_h0loss
+- ablation_nohgnn_w2v_bge
+infer_variants:
+- isolated
+- refine_k10
+- knn_a05
+- knn_a0
+- knn_a025
+- knn_a075
+- attach
+- whisper
+- knn_a05_w
+- knn_a05_w_k0
+- knn_a0_w
+- knn_a025_w
+- knn_a075_w
+- attach_w
+extend_variants:
+  rest75:
+  - sep: ','
+    columns: *id001
+    audio_root: null
+    name: multimed_german_rest75
+    train: data/processed/multimed/german/metadata_train.csv
+    train_fraction: 0.75
+    train_seed: 0
+    train_part: rest

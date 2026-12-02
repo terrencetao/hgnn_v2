@@ -1,0 +1,49 @@
+# FLEURS germanique (da, en, de, sv, nl ; n-way parallèle via parallel_id) : entraînement + test,
+# test en transfert (test seul) sur MultiMed-ST français et allemand, et variantes d'inférence avec extension du graphe
+# par le train de MultiMed-ST français et/ou allemand : on compare `refine` (sans extension) à `refine_ext_*`.
+# Lancer depuis le dossier parent de hgnn_v2/ :  CONFIG=hgnn_v2/configs/fleurs_ge.yaml bash hgnn_v2/slurm/submit_all.sh
+# Avant de soumettre :  python hgnn_v2/experiments.py check --config hgnn_v2/configs/fleurs_ge.yaml
+run:
+  name: fleurs_ge_labse_xlsr
+  method: hgnn
+  seed: [0]
+  output_root: runs
+  device: {extract: auto, train: auto, infer: auto}
+
+datasets:
+  - name: fleurs_ge
+    train: data/processed/fleurs/ge/metadata_train.csv           # à vérifier avec `check`
+    valid: data/processed/fleurs/ge/metadata_validation.csv
+    test:  data/processed/fleurs/ge/metadata_test.csv
+    sep: ","
+    columns: {audio: audio_path, text: transcription, lang: language, parallel_id: parallel_id, duration: duration}
+    audio_root: null          # audio_path déjà absolus
+  # --- test seul (jamais entraînés ni validés) : mesurent l'effet de l'extension sur le domaine médical ---
+  - name: multimed_french
+    test: data/processed/multimed/french/metadata_test.csv
+    columns: {audio: audio_path, text: transcription, lang: language, duration: duration}
+  - name: multimed_german
+    test: data/processed/multimed/german/metadata_test.csv
+    columns: {audio: audio_path, text: transcription, lang: language, duration: duration}
+
+# Extension du graphe de référence à l'inférence (sans réentraîner) : variante `refine_ext_multimed_fr_de` pour tous les HGNN.
+extend_variants:
+  ext_multimed_fr_de:
+    - {name: multimed_fr_ext, csv: data/processed/multimed/french/metadata_train.csv,
+       columns: {audio: audio_path, text: transcription, lang: language, duration: duration}}
+    - {name: multimed_de_ext, csv: data/processed/multimed/german/metadata_train.csv,
+       columns: {audio: audio_path, text: transcription, lang: language, duration: duration}}
+  # variantes séparées : laquelle des deux extensions aide (un `refine_<nom>` de plus par modèle HGNN)
+  ext_multimed_fr:
+    - {name: multimed_fr_ext, csv: data/processed/multimed/french/metadata_train.csv,
+       columns: {audio: audio_path, text: transcription, lang: language, duration: duration}}
+  ext_multimed_de:
+    - {name: multimed_de_ext, csv: data/processed/multimed/german/metadata_train.csv,
+       columns: {audio: audio_path, text: transcription, lang: language, duration: duration}}
+
+encoders:
+  audio: {name: xlsr, checkpoint: facebook/wav2vec2-xls-r-300m, layer: -1}
+  text:  {name: labse, checkpoint: sentence-transformers/LaBSE}
+  extract_batch_size: 8
+
+inference: {mode: refine, eval_splits: [train, valid, test, valid+test]}

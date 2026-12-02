@@ -1,0 +1,60 @@
+# Exemple complet. Toute clé absente prend la valeur par défaut de config.py (DEFAULTS).
+run:
+  name: bati_labse_xlsr
+  method: hgnn                    # hgnn | ablation_nohgnn | samu_style | sense_style | cascade
+  seed: [0, 1, 2]
+  output_root: runs
+  device: {extract: auto, train: auto, infer: auto}     # auto | cpu | cuda
+
+datasets:                         # plusieurs datasets : train/valid/test concaténés, scores par dataset
+  - name: bati
+    train: data/bati/train.csv
+    valid: data/bati/valid.csv
+    test:  data/bati/test.csv
+    sep: ","
+    columns: {audio: audio_path, text: text, lang: lang, parallel_id: parallel_id}
+    languages: null
+    audio_root: null
+
+encoders:
+  audio: {name: xlsr, checkpoint: facebook/wav2vec2-xls-r-300m, layer: -1, fp16_cache: true}   # xlsr | w2v_bert
+  text:  {name: labse, checkpoint: sentence-transformers/LaBSE}                                # labse | bge_m3
+  extract_batch_size: 8
+  max_duration_s: 30
+  min_duration_s: 0.3
+
+graph:
+  text_to_audio: true
+  audio_to_audio: true
+  group_weight: 1.0
+  similarity: {threshold: 0.8, top_k: 5, min_sim: 0.3, max_sim: null, store_factor: 2, max_audio_per_group: 2}
+  remove_test_overlap: false
+
+model:
+  hgnn: {layers: 2, dropout: 0.1, residual: true}       # layers: 0 = ablation sans HGNN
+
+train:
+  loss: {name: infonce, tau: 0.07, symmetric: false, mask_false_negatives: true}   # infonce | cosine
+  optimizer: {lr: 1.0e-3, weight_decay: 1.0e-5, grad_clip: 1.0}
+  epochs: 100
+  batch_size: 64
+  mode: orphan                                           # orphan | simple
+  orphan: {fraction: 0.3, schedule: rotate, isolated_share: 0.1, accum_steps: 1, stage2: false}
+  patience: 20
+  select: best
+  select_metric: valid_R1_pool
+  subgraph:                                              # défaut ; enabled: false = voisinage exact (plein graphe)
+    enabled: true
+    num_neighbors: [5, 2]                                # [0] = 1er saut depuis le batch, [1] = 2e saut
+    detach_hop2: true
+
+inference:
+  mode: refine                                           # whisper | isolated | refine
+  top_k: 5
+  min_sim: 0.3
+  n_iter: 1
+  use_audio_neighbors: true
+  eval_splits: [train, valid, test, valid+test]
+  whisper: {model: openai/whisper-large-v3, language: null, cache: true}
+
+evaluation: {ks: [1, 5, 10], soft_tau: [0.7, 0.8, 0.9], scopes: [same, cross, pool], per_dataset: true}

@@ -1,0 +1,33 @@
+# bati_v2 (sorti de prepare_bati_v2.py) : colonnes audio_path, speaker_id, language, transcription, duration, file_stem.
+# Pas de parallel_id : le groupe de phrase = même (langue, transcription), tous locuteurs confondus.
+run:
+  name: bati_labse_xlsr
+  method: hgnn
+  seed: [0]
+  output_root: runs
+  device: {extract: auto, train: auto, infer: auto}
+
+datasets:
+  - name: bati
+    train: data/processed/bati_v2/metadata_train.csv
+    valid: data/processed/bati_v2/metadata_valid.csv
+    test:  data/processed/bati_v2/metadata_test.csv
+    sep: ","
+    columns: {audio: audio_path, text: transcription, lang: language, duration: duration}
+    audio_root: null        # à renseigner si audio_path est relatif à un autre dossier
+
+encoders:
+  audio: {name: xlsr, checkpoint: facebook/wav2vec2-xls-r-300m, layer: -1}
+  text:  {name: labse, checkpoint: sentence-transformers/LaBSE}
+  extract_batch_size: 8
+
+inference: {mode: refine, eval_splits: [train, valid, test, valid+test]}
+
+# Extension du graphe de référence à l'inférence (sans réentraîner), comme `extend_graph` de l'ancienne version :
+# ajoute des audios + transcriptions CONNUS (ex. train du dialecte cible) comme références. Ne jamais y mettre
+# des phrases de test (un avertissement signale les textes communs avec valid/test).
+# inference:
+#   mode: refine
+#   extend:
+#     - {name: bati_cible, csv: data/processed/bati_v2/<dialecte>_train.csv,
+#        columns: {audio: audio_path, text: transcription, lang: language, duration: duration}}

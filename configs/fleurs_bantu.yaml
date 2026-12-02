@@ -1,0 +1,53 @@
+# FLEURS bantou (sn, zu, lg, sw, ln ; n-way parallèle via parallel_id) : entraînement + test,
+# transfert (test seul) sur bati et oromo, et variantes d'inférence avec extension du graphe par bati / oromo.
+# Lancer depuis le dossier parent de hgnn_v2/ :  CONFIG=hgnn_v2/configs/fleurs_bantu.yaml bash hgnn_v2/slurm/submit_all.sh
+run:
+  name: fleurs_bantu_labse_xlsr
+  method: hgnn
+  seed: [0]
+  output_root: runs
+  device: {extract: auto, train: auto, infer: auto}
+
+datasets:
+  # --- jeu d'entraînement (valid sert à choisir le checkpoint) ---
+  - name: fleurs_bantu
+    train: data/processed/fleurs/bantu/metadata_train.csv        # à vérifier : emplacement de vos CSV
+    valid: data/processed/fleurs/bantu/metadata_validation.csv
+    test:  data/processed/fleurs/bantu/metadata_test.csv
+    sep: ","
+    columns: {audio: audio_path, text: transcription, lang: language, parallel_id: parallel_id, duration: duration}
+    audio_root: null          # audio_path déjà absolus
+  # --- transfert : test seul, jamais vus à l'entraînement ; pas de valid, donc aucune influence sur le choix du checkpoint ---
+  - name: bati
+    test: data/processed/bati_v2/metadata_test.csv
+    columns: {audio: audio_path, text: transcription, lang: language, duration: duration}
+  - name: oromo
+    test: data/processed/om/metadata_test.csv
+    columns: {audio: audio_path, text: transcription, duration: duration}
+
+# Extension du graphe de référence à l'inférence (sans réentraîner) : chaque entrée donne une variante `refine_<nom>`
+# pour tous les modèles HGNN. Les audios/textes étiquetés du train de bati et oromo s'ajoutent aux voisins possibles.
+extend_variants:
+  ext_bati_oromo:
+    - {name: bati_ext,  csv: data/processed/bati_v2/metadata_train.csv,
+       columns: {audio: audio_path, text: transcription, lang: language, duration: duration}}
+    - {name: oromo_ext, csv: data/processed/om/metadata_train.csv,
+       columns: {audio: audio_path, text: transcription, duration: duration}}
+  # pour tester séparément, décommenter :
+  # ext_bati:
+  #   - {name: bati_ext, csv: data/processed/bati_v2/metadata_train.csv,
+  #      columns: {audio: audio_path, text: transcription, lang: language, duration: duration}}
+  # ext_oromo:
+  #   - {name: oromo_ext, csv: data/processed/om/metadata_train.csv,
+  #      columns: {audio: audio_path, text: transcription, duration: duration}}
+
+encoders:
+  audio: {name: xlsr, checkpoint: facebook/wav2vec2-xls-r-300m, layer: -1}
+  text:  {name: labse, checkpoint: sentence-transformers/LaBSE}
+  extract_batch_size: 8
+
+inference: {mode: refine, eval_splits: [train, valid, test, valid+test]}
+
+# Whisper (cascade, mode d'inférence `whisper`, stage2) coûte plusieurs heures sur FLEURS et n'a pas marché sur bati.
+# Pour le désactiver (la préparation saute Whisper, et les expériences qui en dépendent sont retirées) :
+# inference: {mode: refine, eval_splits: [train, valid, test, valid+test], whisper: {enabled: false}}

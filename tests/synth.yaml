@@ -1,0 +1,12 @@
+run: {name: synth, output_root: RUNS, seed: [0]}
+datasets:
+  - {name: synth, train: ROOT/train.csv, valid: ROOT/valid.csv, test: ROOT/test.csv}
+encoders:
+  audio: {name: dummy}
+  text: {name: dummy}
+  min_duration_s: 0.1
+  num_workers: 0
+model: {hgnn: {layers: 2, dropout: 0.0}}
+train: {epochs: 6, batch_size: 16, patience: 0, optimizer: {lr: 0.003}}
+inference: {mode: refine, eval_splits: [train, valid, test, valid+test], whisper: {model: oracle_noisy}}
+evaluation: {ks: [1, 5], soft_tau: [0.8]}

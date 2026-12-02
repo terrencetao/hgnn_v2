@@ -1,0 +1,30 @@
+# MultiMed-ST, chinese (parole médicale ; monolingue : groupe de phrase = même transcription).
+# Lancer depuis le dossier parent de hgnn_v2/ :  CONFIG=hgnn_v2/configs/multimed_chinese.yaml bash hgnn_v2/slurm/submit_all.sh
+# Avant de soumettre :  python hgnn_v2/experiments.py check --config hgnn_v2/configs/multimed_chinese.yaml
+run:
+  name: multimed_chinese_labse_xlsr
+  method: hgnn
+  seed: [0]
+  output_root: runs
+  device: {extract: auto, train: auto, infer: auto}
+
+datasets:
+  - name: multimed_chinese
+    train: data/processed/multimed/chinese/metadata_train.csv
+    # MultiMed-ST : valid = metadata_eval.csv, test = metadata_test.csv
+    valid: [data/processed/multimed/chinese/metadata_eval.csv]
+    test:  [data/processed/multimed/chinese/metadata_test.csv]
+    sep: ","
+    columns: {audio: audio_path, text: transcription, lang: language, duration: duration}
+    audio_root: null          # audio_path déjà absolus
+
+encoders:
+  audio: {name: xlsr, checkpoint: facebook/wav2vec2-xls-r-300m, layer: -1}
+  text:  {name: labse, checkpoint: sentence-transformers/LaBSE}
+  extract_batch_size: 8
+
+# Whisper gère bien cette langue : la cascade et le mode `whisper` ont un sens ici.
+inference:
+  mode: refine
+  eval_splits: [train, valid, test, valid+test]
+  whisper: {language: chinese}
